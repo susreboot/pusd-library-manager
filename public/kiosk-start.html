@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Starting Library Manager</title>
+<!-- Kiosk start page, opened from disk (file://) by Edge in kiosk mode. It waits until the
+     library server is up, then switches to it, so a slow boot never leaves an error page. -->
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { display: grid; place-items: center; background: #12284c; color: #fff;
+         font-family: "Segoe UI", system-ui, Arial, sans-serif; text-align: center; }
+  h1 { font-size: 3vw; margin: 0 0 1vh; }
+  p { font-size: 1.4vw; opacity: .8; margin: 0; }
+  .dot { display: inline-block; width: 1vw; height: 1vw; margin: 3vh .4vw 0; border-radius: 50%;
+         background: #f5b301; animation: pulse 1.2s infinite ease-in-out; }
+  .dot:nth-child(2) { animation-delay: .2s; } .dot:nth-child(3) { animation-delay: .4s; }
+  @keyframes pulse { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
+</style>
+</head>
+<body>
+  <div>
+    <h1>Starting the Library Manager…</h1>
+    <p id="msg">This usually takes a few seconds.</p>
+    <div><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </div>
+  <script src="kiosk-start.js"></script>
+</body>
+</html>

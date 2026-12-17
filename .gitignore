@@ -1,0 +1,17 @@
+# Live library data: books, patrons, loans, accounts (hashed PINs), audit log and backups. Never commit it.
+data/
+
+# Dependencies, installers, packaged builds and local secrets
+node_modules/
+*.msi
+*.zip
+.env
+.env.*
+*.log
+*.tmp
+*.bak
+
+# OS clutter
+.DS_Store
+Thumbs.db
+desktop.ini

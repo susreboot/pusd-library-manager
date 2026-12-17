@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Library Manager</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<section id="loginView" class="login" hidden>
+  <div class="login-card">
+    <h1 class="brand" id="loginTitle">Library Manager</h1>
+    <p class="sub" id="loginFacility"></p>
+    <form id="loginForm" autocomplete="off" novalidate>
+      <label>Username <input name="username" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40"></label>
+      <label>PIN <input name="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12"></label>
+      <p id="loginError" class="error" role="alert"></p>
+      <button class="btn primary wide">Log in</button>
+    </form>
+    <form id="overrideLoginForm" autocomplete="off" novalidate hidden>
+      <p class="sub">The override PIN is kept by a manager. It only allows managing staff accounts.</p>
+      <label>Override PIN <input name="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12"></label>
+      <p id="overrideError" class="error" role="alert"></p>
+      <button class="btn primary wide">Log in with override PIN</button>
+    </form>
+    <button id="toggleOverride" class="link small" type="button">Use override PIN</button>
+  </div>
+</section>
+
+<!-- ============ SET OWN PIN (first login / after reset) ============ -->
+<section id="pinView" class="login" hidden>
+  <div class="login-card">
+    <h1 class="brand">Choose your PIN</h1>
+    <p class="sub" id="pinViewText">Before you start, choose a new PIN that only you know.</p>
+    <form id="firstPinForm" autocomplete="off" novalidate>
+      <label>Current PIN <input name="currentPin" type="password" inputmode="numeric" maxlength="12"></label>
+      <label>New PIN <small id="pinRule"></small><input name="newPin" type="password" inputmode="numeric" maxlength="12"></label>
+      <label>Type the new PIN again <input name="confirmPin" type="password" inputmode="numeric" maxlength="12"></label>
+      <p id="firstPinError" class="error" role="alert"></p>
+      <button class="btn primary wide">Save PIN</button>
+    </form>
+    <button class="link small" type="button" data-logout>Log out</button>
+  </div>
+</section>
+
+<!-- ============ APP ============ -->
+<section id="appView" hidden>
+  <header class="bar">
+    <div class="brand-block">
+      <h1 class="brand" id="appTitle">Library Manager</h1>
+      <span id="appFacility" class="facility"></span>
+    </div>
+    <nav id="mainNav" class="tabs" aria-label="Main">
+      <button data-view="desk" class="tab">Desk</button>
+      <button data-view="books" class="tab">Books</button>
+      <button data-view="patrons" class="tab">Patrons</button>
+      <button data-view="loans" class="tab">Loans</button>
+      <button data-view="reports" class="tab">Reports</button>
+      <button data-view="staff" class="tab" data-role="supervisor override">Accounts</button>
+      <button data-view="audit" class="tab" data-role="supervisor">Audit log</button>
+      <button data-view="settings" class="tab" data-role="supervisor">Settings</button>
+    </nav>
+    <div class="who">
+      <span id="whoName"></span>
+      <button id="myPinBtn" class="btn ghost small">My PIN</button>
+      <button class="btn ghost small" data-logout>Log out</button>
+    </div>
+  </header>
+  <div id="overrideNotice" class="notice" hidden>🔑 Logged in with the <b>override PIN</b>. You can only manage staff accounts.</div>
+  <div id="defaultPinWarning" class="warning" hidden></div>
+
+  <main class="content">
+
+    <!-- DESK -->
+    <section data-panel="desk" hidden>
+      <div class="stats" id="deskStats"></div>
+      <div class="desk">
+        <div class="card">
+          <h2>Check out</h2>
+          <form id="patronScanForm" class="scan" autocomplete="off">
+            <label>Patron ID number or name <input id="patronScan" placeholder="Type the ID number or name, then Enter" maxlength="40"></label>
+          </form>
+          <div id="patronMatches"></div>
+          <div id="patronCard"></div>
+        </div>
+        <div class="card">
+          <h2>Return</h2>
+          <form id="returnForm" class="scan" autocomplete="off">
+            <label>ISBN or title <input id="returnScan" placeholder="Type the ISBN or title, then Enter" maxlength="200"></label>
+            <label class="check"><input id="returnDamaged" type="checkbox"> Returned damaged (takes the copy off the shelf)</label>
+          </form>
+          <div id="returnResult"></div>
+          <h3 class="minor">Returned this session</h3>
+          <ul id="returnLog" class="log"></ul>
+          <h2 class="gap">Look up a book</h2>
+          <form id="lookupForm" class="scan" autocomplete="off">
+            <label>ISBN or title <input id="lookupScan" placeholder="Type the ISBN or title, then Enter" maxlength="200"></label>
+          </form>
+          <div id="lookupResult"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BOOKS -->
+    <section data-panel="books" hidden>
+      <div class="toolbar">
+        <button id="addBookBtn" class="btn primary">+ Add book</button>
+        <input id="bookSearch" type="search" placeholder="Search title, author, ISBN or call number…" aria-label="Search books">
+        <select id="bookCategory" aria-label="Category"></select>
+        <label class="check"><input id="bookAvail" type="checkbox"> Available only</label>
+      </div>
+      <div id="bookList"></div>
+    </section>
+
+    <!-- PATRONS -->
+    <section data-panel="patrons" hidden>
+      <div class="toolbar">
+        <button id="addPatronBtn" class="btn primary">+ Add patron</button>
+        <input id="patronSearch" type="search" placeholder="Search name, ID number or housing…" aria-label="Search patrons">
+        <select id="patronStatus" aria-label="Status">
+          <option value="active">Active</option><option value="inactive">Inactive</option><option value="">All</option>
+        </select>
+      </div>
+      <div id="patronList"></div>
+    </section>
+
+    <!-- LOANS -->
+    <section data-panel="loans" hidden>
+      <div class="toolbar">
+        <select id="loanStatus" aria-label="Which loans">
+          <option value="active">Checked out now</option><option value="overdue">Overdue</option>
+          <option value="all" data-role="supervisor">All loans, including returned</option>
+        </select>
+        <input id="loanSearch" type="search" placeholder="Search title, ISBN, patron or housing…" aria-label="Search loans">
+      </div>
+      <div id="loanList"></div>
+    </section>
+
+    <!-- REPORTS -->
+    <section data-panel="reports" hidden>
+      <div class="card">
+        <h2>Overdue books by housing unit</h2>
+        <div id="overdueOut"></div>
+      </div>
+      <div class="card">
+        <div class="toolbar">
+          <h2 class="grow">Circulation</h2>
+          <label>From <input id="statsFrom" type="date"></label>
+          <label>To <input id="statsTo" type="date"></label>
+          <button id="statsRun" class="btn">Show</button>
+        </div>
+        <div id="statsOut"></div>
+      </div>
+    </section>
+
+    <!-- STAFF ACCOUNTS -->
+    <section data-panel="staff" hidden>
+      <div class="toolbar">
+        <button id="addStaffBtn" class="btn primary">+ Add account</button>
+        <p class="sub grow">Clerks run the library day to day. Supervisors also manage accounts, settings, backups and the audit log.</p>
+      </div>
+      <div id="staffList"></div>
+      <form id="overridePinForm" class="card narrow" autocomplete="off" novalidate data-role="override">
+        <h2>Change override PIN</h2>
+        <div class="row">
+          <label>New override PIN (10–12 digits) <input name="newPin" type="password" inputmode="numeric" maxlength="12"></label>
+          <label>Type it again <input name="confirmPin" type="password" inputmode="numeric" maxlength="12"></label>
+        </div>
+        <p class="error" id="overridePinError" role="alert"></p>
+        <button class="btn primary">Change override PIN</button>
+      </form>
+    </section>
+
+    <!-- AUDIT -->
+    <section data-panel="audit" hidden>
+      <div class="toolbar">
+        <select id="auditMonth" aria-label="Month"></select>
+        <input id="auditSearch" type="search" placeholder="Search name, action or details…" aria-label="Search audit log">
+      </div>
+      <div id="auditList"></div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section data-panel="settings" hidden>
+      <form id="settingsForm" class="card" novalidate>
+        <h2>Library</h2>
+        <div class="row">
+          <label>Library name <input name="libraryName" maxlength="80"></label>
+          <label>Facility <input name="facilityName" maxlength="80"></label>
+        </div>
+        <h2 class="gap">Borrowing rules</h2>
+        <div class="row">
+          <label>Loan period (days) <input name="loanDays" type="number" min="1" max="120"></label>
+          <label>Books a patron may have out <input name="maxLoans" type="number" min="1" max="20"></label>
+          <label>Block borrowing at this many overdue <small>(0 = never)</small><input name="blockAtOverdue" type="number" min="0" max="20"></label>
+          <label>Renewals allowed <input name="maxRenewals" type="number" min="0" max="10"></label>
+        </div>
+        <h2 class="gap">Security</h2>
+        <div class="row">
+          <label>Log out after this many idle minutes <input name="idleMinutes" type="number" min="1" max="30"></label>
+        </div>
+        <label>Categories <small>(one per line)</small><textarea name="categories" rows="6"></textarea></label>
+        <p class="error" id="settingsError" role="alert"></p>
+        <div class="actions"><span class="spacer"></span><button class="btn primary">Save settings</button></div>
+      </form>
+
+      <div class="card">
+        <h2>Backups</h2>
+        <p class="sub">A backup is saved automatically every day; the last 30 are kept. To copy them off this PC, sign in to Windows as an administrator and open <code id="backupFolder"></code>.</p>
+        <div class="actions"><button id="backupNow" class="btn">Back up now</button></div>
+        <div id="backupList"></div>
+      </div>
+
+      <div class="card">
+        <h2>Import from spreadsheet (CSV)</h2>
+        <p class="sub">An administrator puts the CSV file in <code id="importFolder"></code>. Choose it here, preview, then import. See the README for the columns.</p>
+        <div id="importList"></div>
+        <div id="importResult"></div>
+      </div>
+
+      <div class="card">
+        <h2>Export to spreadsheet (CSV)</h2>
+        <p class="sub">Files are saved to <code id="exportFolder"></code>. Copy them off as an administrator.</p>
+        <div class="actions">
+          <button class="btn" data-export="books">Books</button>
+          <button class="btn" data-export="patrons">Patrons</button>
+          <button class="btn" data-export="loans">All loans</button>
+          <button class="btn" data-export="overdue">Overdue</button>
+        </div>
+        <p class="status" id="exportStatus" role="status"></p>
+      </div>
+
+      <form id="purgeForm" class="card" novalidate>
+        <h2>Delete old reading history</h2>
+        <p class="sub">Permanently removes returned loans from before a date. Books that are still out are kept.</p>
+        <div class="row"><label>Returned before <input name="before" type="date"></label></div>
+        <p class="error" id="purgeError" role="alert"></p>
+        <button class="btn danger">Delete history</button>
+      </form>
+    </section>
+  </main>
+</section>
+
+<!-- ============ DIALOGS ============ -->
+<dialog id="bookDialog">
+  <form id="bookForm" method="dialog" novalidate autocomplete="off">
+    <h2 id="bookDialogTitle">Add book</h2>
+    <label>Title <input name="title" maxlength="200" required></label>
+    <div class="row">
+      <label>Author <input name="author" maxlength="120"></label>
+      <label>Category <select name="category" id="bookCategorySelect"></select></label>
+    </div>
+    <div class="row">
+      <label>ISBN <small>(10 or 13 digits, from the back cover or copyright page)</small><input name="isbn" maxlength="20" inputmode="numeric"></label>
+      <label>Call number / shelf <input name="callNumber" maxlength="40"></label>
+    </div>
+    <div class="row">
+      <label>Publisher <input name="publisher" maxlength="100"></label>
+      <label>Year <input name="year" maxlength="4" inputmode="numeric"></label>
+    </div>
+    <label>Notes <textarea name="notes" maxlength="500" rows="2"></textarea></label>
+    <div class="row">
+      <label>Copies on hand <small>(not counting lost or damaged)</small><input name="copies" type="number" min="0" max="999" value="1"></label>
+      <div id="bookCounts" class="counts"></div>
+    </div>
+    <div id="bookLoans"></div>
+    <p id="bookError" class="error" role="alert"></p>
+    <div class="actions">
+      <button type="button" id="deleteBookBtn" class="btn danger" hidden>Delete book</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn ghost" data-close>Close</button>
+      <button type="submit" class="btn primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="patronDialog">
+  <form id="patronForm" method="dialog" novalidate autocomplete="off">
+    <h2 id="patronDialogTitle">Add patron</h2>
+    <div class="row">
+      <label>ID number <input name="number" maxlength="20" required></label>
+      <label>Status <select name="status"><option value="active">Active</option><option value="inactive">Inactive (released, transferred)</option></select></label>
+    </div>
+    <div class="row">
+      <label>Last name <input name="lastName" maxlength="50" required></label>
+      <label>First name <input name="firstName" maxlength="50"></label>
+    </div>
+    <div class="row">
+      <label>Housing unit <input name="housing" maxlength="40"></label>
+      <label data-role="supervisor">Personal loan limit <small>(0 = library default)</small><input name="maxLoans" type="number" min="0" max="20"></label>
+    </div>
+    <label>Notes <textarea name="notes" maxlength="300" rows="2"></textarea></label>
+    <div id="patronLoans"></div>
+    <p id="patronError" class="error" role="alert"></p>
+    <div class="actions">
+      <button type="button" id="deletePatronBtn" class="btn danger" hidden>Remove patron</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn ghost" data-close>Close</button>
+      <button type="submit" class="btn primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="staffDialog">
+  <form id="staffForm" method="dialog" novalidate autocomplete="off">
+    <h2 id="staffDialogTitle">Add account</h2>
+    <div class="row">
+      <label>Name <input name="name" maxlength="60"></label>
+      <label>Username <input name="username" maxlength="30" autocapitalize="off" spellcheck="false"></label>
+    </div>
+    <div class="row">
+      <label>Role
+        <select name="role"><option value="clerk">Clerk (runs the library)</option><option value="supervisor">Supervisor (IT / staff)</option></select>
+      </label>
+      <label id="staffActiveLabel" class="check"><input name="active" type="checkbox"> Account active</label>
+    </div>
+    <div class="row">
+      <label><span id="staffPinLabel">Starting PIN</span> <small id="staffPinRule"></small><input name="pin" type="password" inputmode="numeric" maxlength="12"></label>
+      <label>Type it again <input name="confirmPin" type="password" inputmode="numeric" maxlength="12"></label>
+    </div>
+    <p class="sub" id="staffPinNote">They must choose their own PIN the first time they log in.</p>
+    <p id="staffError" class="error" role="alert"></p>
+    <div class="actions">
+      <button type="button" id="unlockStaffBtn" class="btn" hidden>Unlock account</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn ghost" data-close>Cancel</button>
+      <button type="submit" class="btn primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="myPinDialog">
+  <form id="myPinForm" method="dialog" novalidate autocomplete="off">
+    <h2>Change my PIN</h2>
+    <label>Current PIN <input name="currentPin" type="password" inputmode="numeric" maxlength="12"></label>
+    <label>New PIN <small id="myPinRule"></small><input name="newPin" type="password" inputmode="numeric" maxlength="12"></label>
+    <label>Type the new PIN again <input name="confirmPin" type="password" inputmode="numeric" maxlength="12"></label>
+    <p id="myPinError" class="error" role="alert"></p>
+    <div class="actions"><span class="spacer"></span><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn primary">Change PIN</button></div>
+  </form>
+</dialog>
+
+<dialog id="confirmDialog">
+  <form method="dialog" id="confirmForm" novalidate autocomplete="off">
+    <h2 id="confirmTitle">Are you sure?</h2>
+    <p id="confirmText"></p>
+    <label id="confirmInputLabel" hidden><span id="confirmInputText"></span><input id="confirmInput" maxlength="200"></label>
+    <p id="confirmError" class="error" role="alert"></p>
+    <div class="actions"><span class="spacer"></span><button type="button" class="btn ghost" data-close>Cancel</button><button id="confirmOk" class="btn danger">OK</button></div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" hidden role="status"></div>
+<script src="/app.js"></script>
+</body>
+</html>
